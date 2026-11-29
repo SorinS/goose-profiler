@@ -14,6 +14,7 @@ let SAMPLER = embed_file("../sampler/gsprof.c");
 root struct Record {
     program: u8[>..] = [],    // the .goose file
     out: u8[>..] = [],        // the profile to write; default <stem>.gsprof
+    goose: u8[>..] = [],      // the goose to build with; default $GOOSE, else on PATH
     work: u8[>..] = [],       // where the build and the samples go
     hz: i64 = 997,
     no_inline: bool = false,
@@ -69,7 +70,8 @@ fn remove_work(dir: const u8[:]) {
 // Returns the program's exit code, or 2 when goose-pprof itself failed.
 fn record(r: Record&, pargs: u8[:][:]) -> i64 {
     var goose: u8[>..] = [];
-    if !find_goose(goose) { return fail("goose is not on PATH (set GOOSE)"); }
+    goose.append(r.goose);
+    if goose.len == 0 && !find_goose(goose) { return fail("goose is not on PATH (set GOOSE or give -goose)"); }
     let me = sys::realpath(sys::exe_path());
 
     var tc = process::Cmd {};

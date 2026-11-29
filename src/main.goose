@@ -35,6 +35,7 @@ let USAGE = """
           prints its top functions
             -o file      the profile's file (default <prog>.gsprof)
             -hz n        samples a second per thread (default 997)
+            -goose path  the goose to build with (default $GOOSE, else on PATH)
             -no-inline   compile the C without inlining: more functions seen,
                          different timings
             -work dir    build in dir and keep it (default: a temporary one)
@@ -110,9 +111,10 @@ fn run() -> i64 {
             if f == "-no-inline" { r.no_inline = true; }
             else if f == "-q" { r.quiet = true; }
             else if f == "-v" { r.verbose = true; }
-            else if (f == "-o" || f == "-hz" || f == "-work") && k + 1 < argv.len {
+            else if (f == "-o" || f == "-hz" || f == "-work" || f == "-goose") && k + 1 < argv.len {
                 k++;
                 if f == "-o" { r.out.append(argv[k]); }
+                else if f == "-goose" { r.goose.append(argv[k]); }
                 else if f == "-work" { r.work.append(argv[k]); r.keep = true; }
                 else if !int_arg(argv[k], r.hz) || r.hz < 1 { return usage(); }
             } else {

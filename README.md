@@ -37,14 +37,31 @@ and `-ignore re` (none through one). `record` takes:
 |---|---|
 | `-o file` | the profile (default `<prog>.gsprof` here) |
 | `-hz n` | samples a second per thread, default 997 |
+| `-goose path` | the goose to build with, over `$GOOSE` and `PATH` (an IDE's external tool may have neither) |
 | `-no-inline` | build the C without inlining: functions the C compiler would have folded into their callers appear on their own, at the cost of timings that differ from the real program's |
 | `-work dir` | build in `dir` and keep it (the program, its samples) |
 | `-q`, `-v` | no report; the build's own output |
 
 The program's output and exit status are its own; the report goes to
-stderr. `goose-pprof` finds goose as `$GOOSE`, else on `PATH`, and builds
+stderr. `goose-pprof` finds goose by `-goose`, else as `$GOOSE`, else on `PATH`, and builds
 with the C compiler goose uses (`goose toolchain`; `GOOSE_CC` chooses it):
 clang or gcc on macOS and Linux, MSVC or clang on Windows.
+
+### In an IDE
+
+goose-pprof runs as an external tool. In IntelliJ (Settings, Tools,
+External Tools), with a `.goose` file open:
+
+| Field | Value |
+|---|---|
+| Program | `/path/to/goose-pprof` |
+| Arguments | `record -goose /path/to/goose $FileName$` |
+| Working directory | `$FileDir$` |
+
+The report shows in the Run window and the profile is written beside the
+source; a second tool with `tree $FileNameWithoutExtension$.gsprof` (or
+`top -cum`) gives the other views. `-goose` is there because a tool
+started by an IDE may have neither `$GOOSE` nor goose on its `PATH`.
 
 ## What it shows
 

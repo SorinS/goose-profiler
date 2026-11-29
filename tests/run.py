@@ -233,6 +233,23 @@ def test_generic(run):
               all(f / total > 0.15 for f in inst.values()), f"{rows}")
 
 
+def test_goose_flag(run):
+    """An IDE's external tool may have neither $GOOSE nor goose on PATH:
+    -goose names it."""
+    env = {k: v for k, v in ENV.items() if k != "GOOSE"}
+    env["PATH"] = os.pathsep.join(d for d in os.environ.get("PATH", "").split(os.pathsep)
+                                  if not os.path.exists(os.path.join(d, "goose" + EXE)))
+    out = os.path.join(WORK, "flag.gsprof")
+    prog = os.path.join(HERE, "programs", "generic.goose")
+    r = subprocess.run([TOOL, "record", "-q", "-o", out, prog], capture_output=True, text=True, env=env)
+    run.check("-goose: without it and $GOOSE, record says so", r.returncode != 0 and "-goose" in r.stderr,
+              r.stderr)
+    r = subprocess.run([TOOL, "record", "-q", "-goose", GOOSE, "-o", out, prog], capture_output=True, text=True,
+                       env=env)
+    run.check("-goose: record builds with the goose it names", r.returncode == 0 and os.path.exists(out),
+              r.stderr[-400:])
+
+
 def test_gslib(run):
     r, prof, _ = record("gslib_hash")
     if not run.check("gslib: record (package C built through the wrapper)", r.returncode == 0, r.stderr[-800:]):
@@ -255,7 +272,7 @@ def main():
     run = Run(args.v)
     t0 = time.time()
     tests = [("units", test_units), ("ratio", None), ("threads", test_threads), ("exits", test_exits),
-             ("generic", test_generic), ("gslib", test_gslib)]
+             ("generic", test_generic), ("goose", test_goose_flag), ("gslib", test_gslib)]
     for name, fn in tests:
         if args.k and args.k not in name:
             continue

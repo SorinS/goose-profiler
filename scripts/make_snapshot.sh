@@ -33,7 +33,7 @@ case "$(uname -s)-$(uname -m)" in
     Linux-aarch64) platform=linux-arm64 ;;
     *)             platform=$(uname -s)-$(uname -m) ;;
 esac
-# This repo's tag (v0.1.0), or v0.1.0-3-g1a2b3c4 after it.
+# This repo's tag (v0.4.0), or v0.4.0-3-g1a2b3c4 after it.
 version=$(git -C "$here" describe --tags --always)
 name=goose-pprof-$version-$platform
 out=$here/dist/$name

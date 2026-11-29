@@ -200,5 +200,6 @@ and the sampler's overhead (at most 8% CPU at 997 Hz).
 
 ## Status
 
-0.1.0 (2026-11-29): macOS arm64, Linux x86-64 and Windows x64. The plan and
+0.1.1 (2026-11-29): macOS arm64, Linux x86-64 and Windows x64. 0.1.1 adds
+`record -goose` and says why a run too short to sample has no samples. The plan and
 what could come next are in docs/design.md.

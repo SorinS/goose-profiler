@@ -180,6 +180,12 @@ fn record(r: Record&, pargs: u8[:][:]) -> i64 {
         keep.resize(p.st_off.len, true);
         top(p, rep, 15, false, false, keep);
         format(rep, "profile: ", r.out, "  (goose-pprof top|peek|tree|folded|speedscope ", r.out, ")\n");
+        if p.samples == 0 {
+            rep.append("goose-pprof: no samples: the run took ");
+            dur(rep, p.duration_ns);
+            rep.append(", and a sample comes about every millisecond of CPU time. Profile a run of a few\n");
+            rep.append("hundred milliseconds or more: a bigger input, or the work in a loop.\n");
+        }
         write_stderr(rep);
     }
     return if code < 0 { 128 } else { code };

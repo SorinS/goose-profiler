@@ -1,6 +1,6 @@
 # A goose-pprof snapshot on Windows, as scripts/make_snapshot.sh makes it
 # elsewhere: dist\goose-pprof-<version>-windows-x64\ (bin\goose-pprof.exe,
-# README.md, docs\design.md, VERSION) and a .zip of it, after the tests
+# README.md, LICENSE, docs\design.md, VERSION) and a .zip of it, after the tests
 # have passed through the snapshot's own tool.
 #
 #   powershell -File scripts\make_snapshot.ps1 [-Goose path\to\goose.exe]
@@ -21,7 +21,7 @@ Remove-Item -Recurse -Force $out, "$out.zip" -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force "$out\bin", "$out\docs" | Out-Null
 $log = & $Goose build -o "$out\bin\goose-pprof.exe" (Join-Path $here 'src\main.goose') 2>&1
 if ($LASTEXITCODE -ne 0) { $log; throw "make_snapshot: the build failed" }
-Copy-Item (Join-Path $here README.md) $out
+Copy-Item (Join-Path $here README.md), (Join-Path $here LICENSE) $out
 Copy-Item (Join-Path $here docs\design.md) "$out\docs"
 $toolchain = (& $Goose toolchain 2>&1 | Select-Object -First 1) -replace '^C compiler:\s*', ''
 @"

@@ -119,7 +119,7 @@ On Windows, `goose build -o build\bin\goose-pprof.exe src\main.goose`, then
 
 `scripts/make_snapshot.sh [goose]` (on Windows `scripts\make_snapshot.ps1
 [-Goose goose.exe]`) builds `dist/goose-pprof-<version>-<platform>/`
-(`bin/goose-pprof`, this README, `docs/design.md`, `VERSION`) and its
+(`bin/goose-pprof`, this README, `LICENSE`, `docs/design.md`, `VERSION`) and its
 archive, after the tests have passed through the snapshot's own tool.
 
 `tests/run.py` builds the unit tests (the name rules, the symbol reader

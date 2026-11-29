@@ -4,7 +4,7 @@
 #
 #   dist/goose-pprof-<version>-<platform>/
 #     bin/goose-pprof     the tool; the sampler's C is inside it
-#     README.md, docs/design.md
+#     README.md, LICENSE, docs/design.md
 #     VERSION
 #   dist/goose-pprof-<version>-<platform>.tar.gz
 #
@@ -46,7 +46,7 @@ if ! OUT="$out" "$here/scripts/build.sh" "$goose" > "$here/dist/$name.log" 2>&1;
     exit 1
 fi
 rm -f "$here/dist/$name.log"
-cp "$here/README.md" "$out/"
+cp "$here/README.md" "$here/LICENSE" "$out/"
 cp "$here/docs/design.md" "$out/docs/"
 cat > "$out/VERSION" <<EOF
 $("$out/bin/goose-pprof" version)

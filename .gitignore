@@ -1,0 +1,3 @@
+build/
+*.gsprof
+.DS_Store

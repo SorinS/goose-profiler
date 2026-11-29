@@ -43,7 +43,8 @@ and `-ignore re` (none through one). `record` takes:
 
 The program's output and exit status are its own; the report goes to
 stderr. `goose-pprof` finds goose as `$GOOSE`, else on `PATH`, and builds
-with the C compiler goose uses (`goose toolchain`; `GOOSE_CC` chooses it).
+with the C compiler goose uses (`goose toolchain`; `GOOSE_CC` chooses it):
+clang or gcc on macOS and Linux, MSVC or clang on Windows.
 
 ## What it shows
 
@@ -60,16 +61,19 @@ What it does not show:
 * **Inlined functions.** A function goose or the C compiler inlined has no
   frame of its own; its time is its caller's. `-no-inline` stops the C
   compiler's inlining; goose's own inliner (small and single-use
-  functions, function-value blocks) still applies.
+  functions, function-value blocks) still applies. MSVC inlines more
+  than clang: it turns a recursion such as `f(n - 1) + 1` into a loop.
 * **Lines.** Profiles are by function: goose's release builds have no line
   information for their Goose source.
 * **The JIT.** `record` always builds natively; `goose run` cannot link the
   sampler.
 
-The sampler signals only threads that are running, and makes goose's
-`sleep_ms` sleep on after a signal. A thread that blocks in another call
-(gslib's `sys::poll`, a socket read without `SA_RESTART` semantics) in the
-moment between that check and the signal can still see `EINTR` there.
+On macOS and Linux the sampler signals only threads that are running, and
+makes goose's `sleep_ms` sleep on after a signal. A thread that blocks in
+another call (gslib's `sys::poll`, a socket read without `SA_RESTART`
+semantics) in the moment between that check and the signal can still see
+`EINTR` there. On Windows nothing is interrupted: the sampler suspends a
+thread for the 15 to 25 µs it takes to read its stack.
 
 ## How it works
 
@@ -90,7 +94,16 @@ handler walks the thread's frame pointers into a ring, which the sampler
 thread writes to the file every 50 ms. goose-pprof then names every address
 from the executable's own symbol table (Mach-O or ELF, read in Goose) and
 from the sampler's records for libraries, and turns C names into Goose ones
-(`src/names.goose`). [docs/design.md](docs/design.md) has the details.
+(`src/names.goose`).
+
+On Windows the sampler thread suspends each thread that used CPU time,
+reads its registers and walks its stack by the x64 unwind data, so the
+program needs no frame pointers; it is built with a PDB instead
+(`/Z7`, `/DEBUG`; `-g` for clang). After the run goose-pprof starts the
+program once more with `GSPROF_SYMBOLIZE`, and before its `main` it names
+the run's addresses with DbgHelp, so that reading the PDB is not counted
+in the profile or the program's time. [docs/design.md](docs/design.md) has
+the details.
 
 ## Building and testing
 
@@ -98,6 +111,9 @@ from the sampler's records for libraries, and turns C names into Goose ones
 scripts/build.sh [goose]     # build/bin/goose-pprof; gslib is fetched on the first build
 python3 tests/run.py         # GOOSE=... selects the compiler
 ```
+
+On Windows, `goose build -o build\bin\goose-pprof.exe src\main.goose`, then
+`python tests\run.py`.
 
 `tests/run.py` builds the unit tests (the name rules, the symbol reader
 against `nm`) and records the programs in `tests/programs/`, each with
@@ -113,8 +129,9 @@ and the sampler's overhead (at most 8% CPU at 997 Hz).
   the machine's run-to-run variation (0 to 2%).
 * **Linux x86-64** (Ubuntu 20.04, clang 17): 24 of 24. Overhead 3.8% at
   997 Hz, 0.6% at 100 Hz.
-* **Windows**: not yet (the sampler's Windows half and MSVC builds are
-  next).
+* **Windows x64** (Windows Server 2022 on a 2-vCPU EC2 machine; MSVC
+  19.44 and clang 23): 23 of 23 with each (the symbol reader's test
+  against `nm` is not for Windows). Overhead 4 to 6% at 997 Hz.
 
 ## Status
 

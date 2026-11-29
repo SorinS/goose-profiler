@@ -1,6 +1,8 @@
 // The sampler's raw file (sampler/gsprof.c has its layout) made into a
 // profile: every address named from the program's symbol table, or from
-// the sampler's own records for addresses in libraries.
+// the sampler's own records for addresses in libraries. On Windows every
+// address has a record (the program's own with the module ""), made from
+// the PDB after the run.
 
 import std;
 import dictionary;
@@ -22,7 +24,8 @@ root struct Resolved {
 root struct Libs {
     text: u8[>..] = [],
     off: i64[>..] = [],      // offset, length: 2 per record
-    by_pc: dictionary<u64, i64> = dictionary<u64, i64> {}
+    by_pc: dictionary<u64, i64> = dictionary<u64, i64> {},
+    by_text: dictionary<u64, i64> = dictionary<u64, i64> {}   // a key for each symbol
 }
 
 fn lib_text(l: Libs&, i: i64) -> const u8[:] { l.text[l.off[2 * i]..l.off[2 * i] + l.off[2 * i + 1]] }
@@ -57,9 +60,24 @@ fn resolve(p: Profile&, r: Resolved&, l: Libs&, syms: Symbols&, slide: u64, a: u
         let tab = find(t, "\t");
         let module = if tab < 0 { t[..0] } else { t[..tab] };
         let sym = if tab < 0 { t } else { t[tab + 1..] };
-        key = 1000000000000 + li;
+        // One key for each symbol, not each address: a function calling
+        // itself stays two frames (see from_raw).
+        let h = fnv(14695981039346656037, t);
+        var k: i64 = -1;
+        let ke = l.by_text.get(h);
+        if ke { k = ke; }
+        if k < 0 {
+            k = l.by_text.count;
+            l.by_text.insert(h, k);
+        }
+        key = 1000000000000 + k;
         entry = is_entry(sym) || sym == "?";
-        fid = intern(p, sym, sym, module);
+        if tab == 0 && sym != "?" {
+            goose_name(name, sym);
+            fid = intern(p, name, sym, "");
+        } else {
+            fid = intern(p, sym, sym, module);
+        }
     } else {
         let i = lookup(syms, a - slide);
         if i >= 0 {
@@ -101,8 +119,10 @@ fn from_raw(p: Profile&, raw: const u8[:], err: u8[>..]&) -> bool {
     if p.program.len == 0 { p.program.append(exe); }
 
     var syms = Symbols {};
-    if !load(syms, exe) { err.append(syms.error); return false; }
-    if syms.pie { slide = base - syms.load_vaddr; }
+    if p.platform != "windows" {
+        if !load(syms, exe) { err.append(syms.error); return false; }
+        if syms.pie { slide = base - syms.load_vaddr; }
+    }
     // On x86-64 the sampler's "link register" is the word at the stack
     // pointer, a return address only on a function's first instruction.
     let x86 = syms.x86;
@@ -124,6 +144,8 @@ fn from_raw(p: Profile&, raw: const u8[:], err: u8[>..]&) -> bool {
             q += 16 + n;
         } else if tag == 3 {
             q += 28;
+        } else if tag == 4 {
+            q += 24 + le32(raw, q + 20);
         } else {
             break;
         }
@@ -207,6 +229,8 @@ fn from_raw(p: Profile&, raw: const u8[:], err: u8[>..]&) -> bool {
             p.dropped = le64(raw, o + 20) as! i64;
             ended = true;
             o += 28;
+        } else if tag == 4 {
+            o += 24 + le32(raw, o + 20);
         } else {
             break;
         }

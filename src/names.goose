@@ -88,11 +88,13 @@ fn goose_name(out: u8[>..]&, c: const u8[:]) {
 }
 
 // Whether a frame belongs to what runs a program or a thread before its
-// Goose code (dyld's start, libc's and pthread's entries, the runtime's
-// thread start): a report starts each stack below the outermost of these.
+// Goose code (dyld's start, libc's and pthread's entries, the C runtime's
+// and Windows' thread starts, the runtime's thread start): a report starts
+// each stack below the outermost of these.
 fn is_entry(c: const u8[:]) -> bool {
     return c == "start" || c == "_start" || c == "__libc_start_main" || c == "__libc_start_call_main" ||
            c == "thread_start" || c == "_pthread_start" || c == "start_thread" || c == "clone" ||
            c == "clone3" || c == "gs_thread_main" || c == "gs_thread_run" || c == "BaseThreadInitThunk" ||
-           c == "RtlUserThreadStart";
+           c == "RtlUserThreadStart" || c == "mainCRTStartup" || c == "__scrt_common_main_seh" ||
+           c == "__scrt_common_main" || c == "invoke_main";
 }

@@ -82,7 +82,31 @@ fn record(r: Record&, pargs: u8[:][:]) -> i64 {
     if cc_at < 0 { return fail("no C compiler: goose-pprof needs `goose build`"); }
     let cc = json_field(text, cc_at, "path");
     let style = json_field(text, cc_at, "style");
-    if style != "cc" { return fail(str("the ", style, " compiler style is not supported yet; use clang or gcc")); }
+    if style != "cc" && style != "msvc" { return fail(str("the ", style, " compiler style is not supported")); }
+    // Windows names come from a PDB, which gcc does not write.
+    if sys::is_windows() && style == "cc" && find(base_name(cc), "clang") < 0 {
+        return fail(str("on Windows goose-pprof needs MSVC or clang, not ", cc, " (GOOSE_CC chooses)"));
+    }
+    // goose tells the styles apart by the compiler's name: for cl and
+    // clang-cl, GOOSE_CC is a copy of goose-pprof by that name. It stays
+    // where it is between runs, since goose keeps a cache of objects per
+    // compiler path.
+    var wrapper: u8[>..] = [];
+    wrapper.append(me);
+    if style == "msvc" {
+        var dir: u8[>..] = [];
+        if sys::temp_dir(dir) < 0 { return fail("no temporary directory"); }
+        dir.append("/goose-pprof-cc");
+        make_dir(dir);
+        wrapper.clear();
+        format(wrapper, dir, "/", base_name(cc));
+        var mine: u8[>..] = [];
+        var theirs: u8[>..] = [];
+        if !read_file(me, mine) { return fail(str("cannot read ", me)); }
+        if !read_file(wrapper, theirs) || theirs != mine {
+            if !write_file(wrapper, mine) { return fail(str("cannot write ", wrapper)); }
+        }
+    }
 
     if r.work.len == 0 {
         if sys::mkdir_temp("", "goose-pprof-*", r.work) != 0 { return fail("cannot make a temporary directory"); }
@@ -94,7 +118,7 @@ fn record(r: Record&, pargs: u8[:][:]) -> i64 {
     var stem: u8[>..] = [];
     stem.append(base_name(r.program));
     if ends_with(stem, ".goose") { stem.resize(stem.len - 6); }
-    let exe = str(r.work, "/", stem);
+    let exe = str(r.work, "/", stem, if sys::is_windows() { ".exe" } else { "" });
 
     // The build.
     var b = process::Cmd {};
@@ -102,8 +126,9 @@ fn record(r: Record&, pargs: u8[:][:]) -> i64 {
     process::args(b, ["build", "--standalone", "-O2", "-o"]);
     process::arg(b, exe);
     process::arg(b, r.program);
-    process::setenv(b, "GOOSE_CC", me);
+    process::setenv(b, "GOOSE_CC", wrapper);
     process::setenv(b, "GSPROF_CC", cc);
+    process::setenv(b, "GSPROF_STYLE", style);
     process::setenv(b, "GSPROF_SAMPLER", sampler);
     if r.no_inline { process::setenv(b, "GSPROF_NO_INLINE", "1"); }
     if !r.verbose { b.stdout = process::NULL; }
@@ -119,6 +144,16 @@ fn record(r: Record&, pargs: u8[:][:]) -> i64 {
     process::setenv(c, "GSPROF_HZ", str(r.hz));
     let code = process::run(c, e);
     if e != 0 { return fail(str("cannot run ", exe)); }
+
+    // Windows: the program again, named by its PDB with DbgHelp, which it
+    // does before its main and adds to the samples (gsprof_symbolize).
+    if sys::is_windows() {
+        var n = process::Cmd {};
+        n.path.append(exe);
+        process::arg(n, exe);
+        process::setenv(n, "GSPROF_SYMBOLIZE", samples);
+        if process::run(n, e) != 0 || e != 0 { write_stderr("goose-pprof: naming the addresses failed\n"); }
+    }
 
     var raw: u8[>..] = [];
     if !read_file(samples, raw) { return fail("the program wrote no samples"); }

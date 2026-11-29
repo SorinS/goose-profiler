@@ -43,6 +43,21 @@ takes is used. `--standalone` puts goose's runtime into the program's C,
 so it is built with the same flags (and is not taken from goose's cache of
 runtime objects, which are built without them).
 
+On Windows goose tells MSVC from the rest by the compiler's file name, so
+for MSVC `GOOSE_CC` is a copy of goose-pprof named `cl.exe` (or
+`clang-cl.exe`), kept in `%TEMP%\goose-pprof-cc` so that goose's cache of
+objects, which is per compiler path, lasts from one run to the next. The
+x64 unwind data is always there, so no flags for frames; what is added:
+
+| Added (MSVC; clang) | Why |
+|---|---|
+| `/Z7`; `-g` | debug information, for the PDB that names the addresses |
+| `LINK=/DEBUG /OPT:REF /OPT:NOICF`; `-Wl,/OPT:REF,/OPT:NOICF` (clang's `-g` adds `-debug`) | the PDB. `/DEBUG` alone turns off `/OPT:REF`, which is given back; `/OPT:ICF` stays off, since it gives functions with the same machine code one address and so one name. MSVC's link reads `LINK`, which stays clear of goose's response files |
+| `/D_Exit=gsprof_exit /D_exit=gsprof__exit` | as above (goose's MSVC builds use the static C runtime, so the renamed CRT declarations are plain prototypes) |
+| `/Ob0`; `-fno-inline` with `-no-inline` | |
+
+gcc (mingw) is refused on Windows: its DWARF is not what DbgHelp reads.
+
 ## The sampler
 
 A constructor starts it when `GSPROF_OUT` names a file. It allocates a ring
@@ -72,6 +87,48 @@ each thread used. Why not suspend threads from outside (`thread_suspend`
 on macOS): it cost the program 40% at 997 Hz, against a few percent for the
 signal.
 
+### Windows
+
+Windows has no signals to send a thread, and suspending one does not
+interrupt what it waits for, so the sampler thread does it all, at
+`THREAD_PRIORITY_TIME_CRITICAL` (set before it first runs: Windows
+Server's time slices are about 180 ms, and a program keeping every CPU
+busy kept it from starting for that long):
+
+1. every 10 ms it lists the process's threads with `NtGetNextThread`
+   (a Toolhelp snapshot lists the whole machine's: 10 ms on a domain
+   controller);
+2. each tick (a high-resolution waitable timer) it reads every thread's
+   `QueryThreadCycleTime` (`GetThreadTimes` moves in 15.6 ms steps). A
+   thread is counted from 0 when it is first listed, so its first sample
+   carries what it used before; the same 90% rule and pending weight as on
+   Linux, and a thread pending ten ticks' worth is sampled anyway;
+3. a sample is `SuspendThread`, `GetThreadContext` (which waits until the
+   thread has stopped), a walk with `RtlLookupFunctionEntry` and
+   `RtlVirtualUnwind` (a frame without unwind data is a leaf: its return
+   address is at the stack's top) inside `__try`, then `ResumeThread`.
+   Nothing in between allocates. 15 to 25 µs on the test machine with a
+   CPU free, up to 400 µs when the program keeps both its vCPUs busy;
+4. every 50 ms it writes the samples, with weights turned from cycles
+   into ns by the TSC's rate against `QueryPerformanceCounter`, and a
+   record of each module their addresses are in.
+
+The addresses are named after the run: goose-pprof starts the program
+again with `GSPROF_SYMBOLIZE=<file>`, and its constructor, before `main`,
+loads each module's symbols with DbgHelp's `SymLoadModuleEx` at the base
+it had in the run (under a handle that is no process, so nothing is read
+from the new process's memory), names each address and appends the
+records. In the run itself DbgHelp's reading of the PDB cost 45 ms.
+
+Known hazards: a thread suspended at the moment another calls
+`ExitProcess` stays suspended and the exit never ends. The runtime's
+`_Exit` and `_exit` stop the sampler first, but its fault handlers'
+`ExitProcess(1)` (native stack overflow, data stack overflow) do not.
+And `RtlLookupFunctionEntry` takes the loader's table of unwind data,
+held by a thread loading a DLL: one suspended inside `LoadLibrary` (an
+extern block's first call) would hold up the sampler for good.
+`GSPROF_DEBUG=1` prints the sampler's costs at the end.
+
 ### The raw file
 
 Little-endian. A header, `"GSPROF1\0"`, u32 version, u32 hz, u64 slide,
@@ -81,8 +138,9 @@ a u32 length and bytes), then records, each a u32 tag:
 | Tag | Record |
 |---|---|
 | 1 | a sample: u32 depth, u64 thread, u64 weight ns, u64 link register, depth u64 addresses (leaf first) |
-| 2 | a library symbol: u64 address, "module\tsymbol" (from `dladdr`, once per address outside the program) |
+| 2 | a library symbol: u64 address, "module\tsymbol" (from `dladdr`, once per address outside the program; on Windows every address, the program's with the module "", added by the symbolize run) |
 | 3 | the end: u64 end ns, u64 samples, u64 dropped |
+| 4 | Windows, a module: u64 base, u64 size, the path |
 
 The link register is arm64's; on x86-64 it is the word at the stack
 pointer, which is the return address on a function's first instruction.
@@ -97,6 +155,12 @@ its call. The link register is put in as the caller when the leaf is a
 library's (which may never make a frame), or is the program's and is in its
 first instructions (before its frame), and the address is in neither the
 leaf nor the next frame.
+
+On Windows there is no symbol table to read: every address has a record
+from the symbolize run, the program's own with the module "" (named by
+the rules below), and the link register is 0. Frames are told apart by
+their symbol, not their address, so that a function calling itself stays
+two frames.
 
 C names become Goose names by goose's naming rules (`src/names.goose`):
 
@@ -129,10 +193,7 @@ stack (leaf first).
 
 0. Spike on macOS: done (2026-11-29).
 1. macOS arm64 and Linux x86-64, every report, tests: done.
-2. Windows x64 (MSVC and clang): a sampler thread with `SuspendThread`,
-   `GetThreadContext` and `RtlVirtualUnwind` (no frame pointers needed),
-   only threads whose CPU time grew; names from the PDB through DbgHelp in
-   the process; goose-pprof as `cl` for MSVC.
+2. Windows x64 (MSVC and clang): done (2026-11-29).
 3. Release: `scripts/make_snapshot.sh`, `dist/`, v0.1.0.
 
 Later, if wanted: heap profiles (goose's runtime would need hooks), lines

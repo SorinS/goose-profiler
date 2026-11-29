@@ -25,7 +25,7 @@ import .profile;
 import .record;
 import .report;
 
-let VERSION = "0.1.0-dev";
+let VERSION = "0.1.0";
 
 let USAGE = """
     goose-pprof: a sampling CPU profiler for Goose programs

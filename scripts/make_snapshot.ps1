@@ -38,7 +38,10 @@ $env:GOOSE_PPROF = "$out\bin\goose-pprof.exe"
 $tests = python (Join-Path $here tests\run.py) 2>&1 | Out-String
 if ($tests -notmatch ' 0 failed') { $tests; throw "make_snapshot: the tests failed" }
 
-Compress-Archive -Path $out -DestinationPath "$out.zip"
+# Windows' tar writes the zip: Compress-Archive in PowerShell 5 separates
+# the paths with backslashes, which unzip elsewhere keeps in the names.
+tar -a -c -f "$out.zip" -C $dist $name
+if ($LASTEXITCODE -ne 0) { throw "make_snapshot: the zip failed" }
 $out
 Get-Content "$out\VERSION"
 "tests:    $(($tests.Trim() -split "`n")[-1])"

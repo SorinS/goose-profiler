@@ -194,7 +194,7 @@ stack (leaf first).
 0. Spike on macOS: done (2026-11-29).
 1. macOS arm64 and Linux x86-64, every report, tests: done.
 2. Windows x64 (MSVC and clang): done (2026-11-29).
-3. Release: `scripts/make_snapshot.sh`, `dist/`, v0.1.0.
+3. Release: `scripts/make_snapshot.sh` and `.ps1`, v0.1.0: done (2026-11-29).
 
 Later, if wanted: heap profiles (goose's runtime would need hooks), lines
 (a goose patch for `#line` in optimized builds), an in-program API.

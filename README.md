@@ -142,4 +142,5 @@ and the sampler's overhead (at most 8% CPU at 997 Hz).
 
 ## Status
 
-0.1.0-dev. The plan is in docs/design.md.
+0.1.0 (2026-11-29): macOS arm64, Linux x86-64 and Windows x64. The plan and
+what could come next are in docs/design.md.

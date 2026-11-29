@@ -91,7 +91,7 @@ fn cc_windows(cc: const u8[:], words: const u8[:][:], sampler: const u8[:], link
         all.push(w);
         if !added && ends_with(w, ".c") { all.push(obj); added = true; }
     }
-    if links && !msvc { all.push("-Wl,/OPT:REF,/OPT:NOICF"); }
+    if links && !msvc && find(cc, "clang") >= 0 { all.push("-Wl,/OPT:REF,/OPT:NOICF"); }
     var c = process::Cmd {};
     c.path.append(cc);
     process::arg(c, cc);

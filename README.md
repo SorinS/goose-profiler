@@ -62,7 +62,9 @@ What it does not show:
   frame of its own; its time is its caller's. `-no-inline` stops the C
   compiler's inlining; goose's own inliner (small and single-use
   functions, function-value blocks) still applies. MSVC inlines more
-  than clang: it turns a recursion such as `f(n - 1) + 1` into a loop.
+  than clang: it turns a recursion such as `f(n - 1) + 1` into a loop,
+  which is why the tests record their 3:1 program with `-no-inline` on
+  Windows.
 * **Lines.** Profiles are by function: goose's release builds have no line
   information for their Goose source.
 * **The JIT.** `record` always builds natively; `goose run` cannot link the

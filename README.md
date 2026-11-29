@@ -62,6 +62,47 @@ The report shows in the Run window and the profile is written beside the
 source; a second tool with `tree $FileNameWithoutExtension$.gsprof` (or
 `top -cum`) gives the other views. `-goose` is there because a tool
 started by an IDE may have neither `$GOOSE` nor goose on its `PATH`.
+The Goose plugin's `profiler` branch (goose-idea 0.4.0) adds Profile beside
+Run and Debug, with the report's functions linked to their definitions.
+
+In VS Code or VSCodium, tasks in the project's `.vscode/tasks.json` (run
+them with **Tasks: Run Task**, on the `.goose` file in the editor):
+
+```json
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "goose-pprof: profile this file",
+      "type": "process",
+      "command": "/path/to/goose-pprof",
+      "args": ["record", "-goose", "/path/to/goose", "${file}"],
+      "options": { "cwd": "${fileDirname}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "goose-pprof: call tree",
+      "type": "process",
+      "command": "/path/to/goose-pprof",
+      "args": ["tree", "${fileBasenameNoExtension}.gsprof"],
+      "options": { "cwd": "${fileDirname}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "goose-pprof: flame graph for speedscope",
+      "type": "shell",
+      "command": "/path/to/goose-pprof speedscope ${fileBasenameNoExtension}.gsprof > ${fileBasenameNoExtension}.speedscope.json",
+      "options": { "cwd": "${fileDirname}" },
+      "problemMatcher": []
+    }
+  ]
+}
+```
+
+The third writes speedscope's JSON beside the profile; drop it onto
+<https://www.speedscope.app> for a flame graph.
 
 ## What it shows
 

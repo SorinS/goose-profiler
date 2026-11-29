@@ -346,25 +346,49 @@ static int gsprof_running(pid_t tid) {
     return p && p[1] == ' ' && p[2] == 'R';
 }
 
-static void gsprof_tick(void) {
+/* The other threads' ids, read from /proc every 50 ms: listing the
+ * directory on every tick cost more than the rest of the tick. */
+#define GSPROF_TIDS 1024
+static pid_t gsprof_tids[GSPROF_TIDS];
+static int gsprof_ntids;
+static uint64_t gsprof_listed;
+
+static void gsprof_list(void) {
+    gsprof_ntids = 0;
     DIR *d = opendir("/proc/self/task");
     if (!d) return;
-    pid_t self = (pid_t)gsprof_tid(), pid = getpid();
+    pid_t self = (pid_t)gsprof_tid();
     struct dirent *e;
-    while ((e = readdir(d)) != NULL) {
+    while ((e = readdir(d)) != NULL && gsprof_ntids < GSPROF_TIDS) {
         pid_t tid = (pid_t)atoi(e->d_name);
-        if (tid <= 0 || tid == self) continue;
+        if (tid > 0 && tid != self) gsprof_tids[gsprof_ntids++] = tid;
+    }
+    closedir(d);
+    gsprof_listed = gsprof_now();
+}
+
+static void gsprof_tick(void) {
+    static uint64_t last;
+    uint64_t now = gsprof_now();
+    uint64_t period = last ? now - last : 0;
+    last = now;
+    if (gsprof_ntids == 0 || now - gsprof_listed > 50000000u) gsprof_list();
+    pid_t pid = getpid();
+    for (int i = 0; i < gsprof_ntids; i++) {
+        pid_t tid = gsprof_tids[i];
         uint64_t cpu = gsprof_cpu(tid);
         gsprof_thread *t = gsprof_find((uint64_t)tid);
         if (!t || cpu <= t->cpu) continue;
+        uint64_t used = cpu - t->cpu;
         /* Added to what is pending: a thread that has not taken its last
          * signal yet still gets this time. */
-        atomic_fetch_add(&t->pending, cpu - t->cpu);
+        atomic_fetch_add(&t->pending, used);
         t->cpu = cpu;
-        /* As on macOS: a thread that blocked again keeps its time. */
-        if (gsprof_running(tid)) syscall(SYS_tgkill, pid, tid, SIGPROF);
+        /* As on macOS, only a thread on a CPU now is signalled. One that
+         * used nearly the whole period has been running all along; for the
+         * others, /proc says. */
+        if (used * 10 >= period * 9 || gsprof_running(tid)) syscall(SYS_tgkill, pid, tid, SIGPROF);
     }
-    closedir(d);
 }
 
 #endif

@@ -1,0 +1,116 @@
+# goose-pprof
+
+A sampling CPU profiler for [Goose](https://github.com/aardappel/goose)
+programs, after Go's pprof. It shows where each thread of a program spends
+its CPU time, by Goose function, with no change to the program and no
+change to goose.
+
+```
+$ cd tests/programs && goose-pprof record ratio.goose
+65443402756931580
+ratio.goose
+macos, 997 Hz: 846 samples, 860.09ms CPU in 864.72ms wall
+Showing nodes accounting for 860.09ms, 100.00% of 860.09ms total
+      flat   flat%    sum%        cum    cum%
+  640.61ms  74.48%  74.48%   640.61ms  74.48%  spin_a
+  219.48ms  25.51% 100.00%   219.48ms  25.51%  spin_b
+       0us   0.00% 100.00%   860.09ms 100.00%  main
+profile: ratio.gsprof  (goose-pprof top|peek|tree|folded|speedscope ratio.gsprof)
+```
+
+## Using it
+
+```bash
+goose-pprof record [flags] prog.goose [--] [args...]   # build, run, profile
+goose-pprof top [-n 20] [-cum] [-threads] ratio.gsprof  # functions by flat (or cum) time
+goose-pprof peek 'spin_.*' ratio.gsprof                # callers and callees
+goose-pprof tree [-min 1] ratio.gsprof                 # the call tree, nodes under 1% hidden
+goose-pprof diff before.gsprof after.gsprof            # what changed, by function
+goose-pprof folded ratio.gsprof > ratio.folded         # flamegraph.pl, inferno, speedscope
+goose-pprof speedscope ratio.gsprof > ratio.json       # open in https://www.speedscope.app
+```
+
+Every report takes `-focus re` (only stacks through a matching function)
+and `-ignore re` (none through one). `record` takes:
+
+| Flag | |
+|---|---|
+| `-o file` | the profile (default `<prog>.gsprof` here) |
+| `-hz n` | samples a second per thread, default 997 |
+| `-no-inline` | build the C without inlining: functions the C compiler would have folded into their callers appear on their own, at the cost of timings that differ from the real program's |
+| `-work dir` | build in `dir` and keep it (the program, its samples) |
+| `-q`, `-v` | no report; the build's own output |
+
+The program's output and exit status are its own; the report goes to
+stderr. `goose-pprof` finds goose as `$GOOSE`, else on `PATH`, and builds
+with the C compiler goose uses (`goose toolchain`; `GOOSE_CC` chooses it).
+
+## What it shows
+
+Names are Goose's: `hex::encode_long`, `geo::walk#4` (one of several
+instances of a generic or an overload, by goose's own number),
+`hex::encode_long [avx2]` (a `simd fn`'s AVX2 version), a thread by the
+function it runs, `runtime::gs_*` for goose's runtime, and libraries'
+functions with their library. Time is CPU time: each sample is weighted by
+the CPU time its thread used since the last one, so a thread that waits
+costs nothing and `flat` adds up to the process's CPU time.
+
+What it does not show:
+
+* **Inlined functions.** A function goose or the C compiler inlined has no
+  frame of its own; its time is its caller's. `-no-inline` stops the C
+  compiler's inlining; goose's own inliner (small and single-use
+  functions, function-value blocks) still applies.
+* **Lines.** Profiles are by function: goose's release builds have no line
+  information for their Goose source.
+* **The JIT.** `record` always builds natively; `goose run` cannot link the
+  sampler.
+
+## How it works
+
+`record` runs `goose build --standalone -O2` with goose-pprof itself as the
+C compiler (`GOOSE_CC`). For goose's one compile-and-link command it adds
+the sampler, `sampler/gsprof.c`, and builds the program with frame pointers
+and without shrink-wrapping, so that every function has its frame on the
+chain from its first instruction on; it also renames the runtime's `_Exit`
+and `_exit`, so that the last samples are written before the program ends
+(goose's exits skip `atexit`), and its `nanosleep`, so that a sleep is not
+cut short by the sampler's signal. `--standalone` puts goose's runtime in
+the program's C, so the runtime is built the same way.
+
+The sampler starts from a constructor when `GSPROF_OUT` is set. A thread of
+its own wakes 997 times a second, reads every other thread's CPU clock and
+sends `SIGPROF` to each thread that used CPU time and is running now; the
+handler walks the thread's frame pointers into a ring, which the sampler
+thread writes to the file every 50 ms. goose-pprof then names every address
+from the executable's own symbol table (Mach-O or ELF, read in Goose) and
+from the sampler's records for libraries, and turns C names into Goose ones
+(`src/names.goose`). [docs/design.md](docs/design.md) has the details.
+
+## Building and testing
+
+```bash
+scripts/build.sh [goose]     # build/bin/goose-pprof; gslib is fetched on the first build
+python3 tests/run.py         # GOOSE=... selects the compiler
+```
+
+`tests/run.py` builds the unit tests (the name rules, the symbol reader
+against `nm`) and records the programs in `tests/programs/`, each with
+known costs: two functions in a 3:1 ratio (within 5 points), two worker
+threads in a 3:1 ratio, `exit(3)` and an abort after a sleep, a generic
+with two instances, and a gslib program whose package C is built through
+the wrapper. It also checks every report and export against the profile
+and the sampler's overhead (at most 8% CPU at 997 Hz).
+
+## Platforms
+
+* **macOS arm64** (Apple clang 21): 24 of 24. Overhead at 997 Hz is within
+  the machine's run-to-run variation (0 to 2%).
+* **Linux x86-64** (Ubuntu 20.04, clang 17): 24 of 24. Overhead 3.8% at
+  997 Hz, 0.6% at 100 Hz.
+* **Windows**: not yet (the sampler's Windows half and MSVC builds are
+  next).
+
+## Status
+
+0.1.0-dev. The plan is in docs/design.md.

@@ -66,6 +66,11 @@ What it does not show:
 * **The JIT.** `record` always builds natively; `goose run` cannot link the
   sampler.
 
+The sampler signals only threads that are running, and makes goose's
+`sleep_ms` sleep on after a signal. A thread that blocks in another call
+(gslib's `sys::poll`, a socket read without `SA_RESTART` semantics) in the
+moment between that check and the signal can still see `EINTR` there.
+
 ## How it works
 
 `record` runs `goose build --standalone -O2` with goose-pprof itself as the

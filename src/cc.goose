@@ -47,9 +47,11 @@ fn cc_main() -> i64 {
     let argv = args();
     var words: const u8[:][>..] = [];
     var compiles = false;
+    var links = true;
     for k in argv.len - 1 {
         words.push(argv[k + 1]);
         if ends_with(argv[k + 1], ".c") { compiles = true; }
+        if argv[k + 1] == "-c" { links = false; }
     }
     if !compiles || sampler.len == 0 { return run_cc(cc, words, false); }
 
@@ -87,9 +89,13 @@ fn cc_main() -> i64 {
     all.push("-D_exit=gsprof__exit");
     all.push("-Dnanosleep=gsprof_nanosleep");
     if no_inline.len > 0 { all.push("-fno-inline"); }
+    // A package's C (-c) gets the flags; the program's link gets the
+    // sampler too. goose keeps these objects apart from a normal build's,
+    // since its toolchain id comes from this executable's path.
+    var added = !links;
     for w in words {
         all.push(w);
-        if ends_with(w, ".c") { all.push(obj); }
+        if !added && ends_with(w, ".c") { all.push(obj); added = true; }
     }
     return run_cc(cc, all, false);
 }

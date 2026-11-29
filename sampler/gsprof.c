@@ -81,7 +81,7 @@ typedef struct {
 /* What the sampler knows of a thread: its CPU time at the last look, and
  * on Linux the weight its next SIGPROF handler is to record. */
 typedef struct {
-    uint64_t id;
+    _Atomic uint64_t id;    /* written by the sampler thread, read by handlers */
     uint64_t cpu;
     _Atomic uint64_t pending;
     uint32_t seen;
@@ -113,8 +113,13 @@ static gsprof_thread *gsprof_find(uint64_t id) {
     uint64_t h = (id * 0x9e3779b97f4a7c15ull) >> 54;
     for (int i = 0; i < GSPROF_THREADS; i++) {
         gsprof_thread *t = &gsprof_threads[(h + i) & (GSPROF_THREADS - 1)];
-        if (t->id == id) return t;
-        if (t->id == 0) { t->id = id; return t; }
+        uint64_t have = atomic_load_explicit(&t->id, memory_order_acquire);
+        if (have == 0) {
+            uint64_t none = 0;
+            if (atomic_compare_exchange_strong(&t->id, &none, id)) return t;
+            have = none;
+        }
+        if (have == id) return t;
     }
     return NULL;
 }

@@ -1,3 +1,4 @@
 build/
 *.gsprof
 .DS_Store
+dist/

@@ -1,4 +1,6 @@
-build/
-*.gsprof
-.DS_Store
+__pycache__/
+.idea/
+bin/
 dist/
+build/
+.DS_Store

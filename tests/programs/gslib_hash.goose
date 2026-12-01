@@ -1,10 +1,11 @@
-// A program using gslib, whose package C (bignum's crypto shim) the
-// sampler's compiler wrapper must build too: SHA-256 and HMAC over 64 MiB.
+// A program using a package with C of its own (goose-crypto's bignum shim,
+// which used to be gslib's), which the sampler's compiler wrapper must build
+// too: SHA-256 and HMAC over 64 MiB.
 import std;
-import gslib from "SorinS/gslib@v0.9.5";
-import gslib.crypto.bignum;
-import gslib.crypto.bignum.sha256;
-import gslib.crypto.bignum.hmac;
+import crypto from "SorinS/goose-crypto@v0.9.8";
+import crypto.bignum;
+import crypto.bignum.sha256;
+import crypto.bignum.hmac;
 
 fn main() {
     var buf: u8[>..] = [];

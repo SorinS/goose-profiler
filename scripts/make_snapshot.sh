@@ -15,10 +15,27 @@
 #   scripts/make_snapshot.sh [goose]     (default $GOOSE, else goose on PATH)
 #
 # The repo must be clean: VERSION names its commit. The snapshot's tool is
-# then put through tests/run.py. Windows: scripts/make_snapshot.ps1.
+# then put through tests/run.py. On macOS it is signed with SIGN_ID (default
+# SorinS_Signing). Windows: scripts/make_snapshot.ps1.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")/.." && pwd)
+# macOS: sign every Mach-O under $1 with SIGN_ID (default SorinS_Signing,
+# the self-signed identity in the login keychain). codesign is called by
+# name, as find-identity -p codesigning can omit self-signed identities. A
+# failure stops the snapshot, so none ships unsigned. Elsewhere, nothing.
+sign_macho() {
+    [ "$(uname -s)" = Darwin ] || return 0
+    local id=${SIGN_ID:-SorinS_Signing} f
+    while IFS= read -r f; do
+        if file -b "$f" | grep -q '^Mach-O'; then
+            codesign -s "$id" -f "$f"
+            codesign --verify --strict "$f"
+            echo "signed ${f#"$here/"} ($id)"
+        fi
+    done < <(find "$1" -type f)
+}
+
 goose=${1:-${GOOSE:-goose}}
 goose=$(command -v "$goose")
 
@@ -46,6 +63,7 @@ if ! OUT="$out" "$here/scripts/build.sh" "$goose" > "$here/dist/$name.log" 2>&1;
     exit 1
 fi
 rm -f "$here/dist/$name.log"
+sign_macho "$out/bin"
 cp "$here/README.md" "$here/LICENSE" "$out/"
 cp "$here/docs/design.md" "$out/docs/"
 cat > "$out/VERSION" <<EOF

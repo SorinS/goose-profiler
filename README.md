@@ -200,8 +200,9 @@ and the sampler's overhead (at most 8% CPU at 997 Hz).
 
 ## Status
 
-0.4.0 (2026-11-29): macOS arm64, Linux x86-64 and Windows x64. It is
-0.1.1 renumbered: goose-pprof, goose-debugger and goose-dap now share a
-version. 0.1.1 added `record -goose` and says why a run too short to
+0.5.0 (2026-12-26): macOS arm64, Linux x86-64 and Windows x64, on gslib
+1.0.0 and goose-crypto 1.0.0, released with goose-debugger and goose-dap
+0.5.0. 0.4.0 (2026-11-29) was 0.1.1 renumbered: goose-pprof, goose-debugger
+and goose-dap share a version. 0.1.1 added `record -goose` and says why a run too short to
 sample has no samples. The plan and what could come next are in
 docs/design.md.

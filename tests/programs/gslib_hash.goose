@@ -2,7 +2,7 @@
 // which used to be gslib's), which the sampler's compiler wrapper must build
 // too: SHA-256 and HMAC over 64 MiB.
 import std;
-import crypto from "SorinS/goose-crypto@v0.9.8";
+import crypto from "SorinS/goose-crypto@v1.0.0";
 import crypto.bignum;
 import crypto.bignum.sha256;
 import crypto.bignum.hmac;

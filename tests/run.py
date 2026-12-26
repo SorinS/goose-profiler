@@ -251,7 +251,10 @@ def test_goose_flag(run):
 
 
 def test_gslib(run):
-    r, prof, _ = record("gslib_hash")
+    # -no-inline: with inlining, goose-crypto 1.0's one-shot sha256 is part
+    # of main, and its C kernel's samples go to that caller, so the time
+    # would be main's. Without it, they land in the hashing functions.
+    r, prof, _ = record("gslib_hash", extra=("-no-inline",))
     if not run.check("gslib: record (package C built through the wrapper)", r.returncode == 0, r.stderr[-800:]):
         return
     rows, total, _ = top(prof)

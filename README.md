@@ -45,7 +45,9 @@ and `-ignore re` (none through one). `record` takes:
 The program's output and exit status are its own; the report goes to
 stderr. `goose-pprof` finds goose by `-goose`, else as `$GOOSE`, else on `PATH`, and builds
 with the C compiler goose uses (`goose toolchain`; `GOOSE_CC` chooses it):
-clang or gcc on macOS and Linux, MSVC or clang on Windows.
+clang or gcc on macOS and Linux, MSVC or clang on Windows. That goose can be
+v2026.3 or later: every profiling check passes with v2026.3 and v2026.4
+(older releases were not tried).
 
 ### In an IDE
 
@@ -171,6 +173,8 @@ the details.
 scripts/build.sh [goose]     # build/bin/goose-pprof; goose-sys is fetched on the first build
 python3 tests/run.py         # GOOSE=... selects the compiler
 ```
+
+goose-pprof itself builds with goose v2026.5 or later.
 
 On Windows, `goose build -o build\bin\goose-pprof.exe src\main.goose`, then
 `python tests\run.py`.

@@ -19,8 +19,8 @@
 
 import std;
 import os;
-import gslib.sys;
-import gslib.sys.process;
+import sys;
+import sys.process;
 
 fn run_cc(cc: const u8[:], words: const u8[:][:], quiet: bool) -> i64 {
     var c = process::Cmd {};

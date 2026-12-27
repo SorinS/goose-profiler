@@ -4,7 +4,7 @@
 #   scripts/build.sh [compiler]
 #
 # The compiler is the first argument, else $GOOSE, else goose on PATH.
-# gslib is fetched on the first build. The sampler (sampler/gsprof.c) is
+# goose-sys is fetched on the first build. The sampler (sampler/gsprof.c) is
 # embedded in the binary, so build/bin/goose-pprof runs on its own.
 set -eu
 

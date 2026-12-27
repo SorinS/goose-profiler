@@ -16,10 +16,8 @@
 
 import std;
 import os;
-import gslib from "SorinS/gslib@v1.0.0";
-import crypto from "SorinS/goose-crypto@v1.0.0";  // gslib needs it
-import gslib.sys;
-import gslib.sys.process;
+import sys from "SorinS/goose-sys@v1.0.0";
+import sys.process;
 import .cc;
 import .exports;
 import .profile;

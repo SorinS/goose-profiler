@@ -3,8 +3,8 @@
 
 import std;
 import os;
-import gslib.sys;
-import gslib.sys.process;
+import sys;
+import sys.process;
 import .profile;
 import .raw;
 import .report;

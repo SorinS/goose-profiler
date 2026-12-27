@@ -1,6 +1,6 @@
-// A program using a package with C of its own (goose-crypto's bignum shim,
-// which used to be gslib's), which the sampler's compiler wrapper must build
-// too: SHA-256 and HMAC over 64 MiB.
+// A program using a package with C of its own (goose-crypto's bignum shim),
+// which the sampler's compiler wrapper must build too: SHA-256 and HMAC over
+// 64 MiB. goose-crypto is this test's alone; goose-pprof does not use it.
 import std;
 import crypto from "SorinS/goose-crypto@v1.0.0";
 import crypto.bignum;

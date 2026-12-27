@@ -250,15 +250,15 @@ def test_goose_flag(run):
               r.stderr[-400:])
 
 
-def test_gslib(run):
+def test_package_c(run):
     # -no-inline: with inlining, goose-crypto 1.0's one-shot sha256 is part
     # of main, and its C kernel's samples go to that caller, so the time
     # would be main's. Without it, they land in the hashing functions.
-    r, prof, _ = record("gslib_hash", extra=("-no-inline",))
-    if not run.check("gslib: record (package C built through the wrapper)", r.returncode == 0, r.stderr[-800:]):
+    r, prof, _ = record("crypto_hash", extra=("-no-inline",))
+    if not run.check("package C: record (built through the wrapper)", r.returncode == 0, r.stderr[-800:]):
         return
     rows, total, _ = top(prof)
-    run.check("gslib: the time is in SHA-256", share(rows, total, r"sha256|sha2") > 0.6, f"{list(rows)[:8]}")
+    run.check("package C: the time is in SHA-256", share(rows, total, r"sha256|sha2") > 0.6, f"{list(rows)[:8]}")
 
 
 def main():
@@ -275,7 +275,7 @@ def main():
     run = Run(args.v)
     t0 = time.time()
     tests = [("units", test_units), ("ratio", None), ("threads", test_threads), ("exits", test_exits),
-             ("generic", test_generic), ("goose", test_goose_flag), ("gslib", test_gslib)]
+             ("generic", test_generic), ("goose", test_goose_flag), ("package-c", test_package_c)]
     for name, fn in tests:
         if args.k and args.k not in name:
             continue

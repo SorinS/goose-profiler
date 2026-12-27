@@ -130,7 +130,7 @@ What it does not show:
 
 On macOS and Linux the sampler signals only threads that are running, and
 makes goose's `sleep_ms` sleep on after a signal. A thread that blocks in
-another call (gslib's `sys::poll`, a socket read without `SA_RESTART`
+another call (goose-sys's `sys::poll`, a socket read without `SA_RESTART`
 semantics) in the moment between that check and the signal can still see
 `EINTR` there. On Windows nothing is interrupted: the sampler suspends a
 thread for the 15 to 25 µs it takes to read its stack.
@@ -168,7 +168,7 @@ the details.
 ## Building and testing
 
 ```bash
-scripts/build.sh [goose]     # build/bin/goose-pprof; gslib is fetched on the first build
+scripts/build.sh [goose]     # build/bin/goose-pprof; goose-sys is fetched on the first build
 python3 tests/run.py         # GOOSE=... selects the compiler
 ```
 
@@ -184,8 +184,8 @@ archive, after the tests have passed through the snapshot's own tool.
 against `nm`) and records the programs in `tests/programs/`, each with
 known costs: two functions in a 3:1 ratio (within 5 points), two worker
 threads in a 3:1 ratio, `exit(3)` and an abort after a sleep, a generic
-with two instances, and a gslib program whose package C is built through
-the wrapper. It also checks every report and export against the profile
+with two instances, and a goose-crypto program whose package C is built
+through the wrapper. It also checks every report and export against the profile
 and the sampler's overhead (at most 8% CPU at 997 Hz).
 
 ## Platforms

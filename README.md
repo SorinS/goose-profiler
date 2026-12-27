@@ -190,19 +190,20 @@ and the sampler's overhead (at most 8% CPU at 997 Hz).
 
 ## Platforms
 
-* **macOS arm64** (Apple clang 21): 24 of 24. Overhead at 997 Hz is within
+* **macOS arm64** (Apple clang 21): 26 of 26. Overhead at 997 Hz is within
   the machine's run-to-run variation (0 to 2%).
-* **Linux x86-64** (Ubuntu 20.04, clang 17): 24 of 24. Overhead 3.8% at
+* **Linux x86-64** (Ubuntu 20.04, clang 17): 26 of 26. Overhead 3.8% at
   997 Hz, 0.6% at 100 Hz.
 * **Windows x64** (Windows Server 2022 on a 2-vCPU EC2 machine; MSVC
-  19.44 and clang 23): 23 of 23 with each (the symbol reader's test
-  against `nm` is not for Windows). Overhead 4 to 6% at 997 Hz.
+  19.44): 25 of 25 (the symbol reader's test against `nm` is not for
+  Windows). Overhead 4 to 6% at 997 Hz.
 
 ## Status
 
-0.5.0 (2026-12-26): macOS arm64, Linux x86-64 and Windows x64, on gslib
-1.0.0 and goose-crypto 1.0.0, released with goose-debugger and goose-dap
-0.5.0. 0.4.0 (2026-11-29) was 0.1.1 renumbered: goose-pprof, goose-debugger
+0.6.0 (2026-12-27): macOS arm64, Linux x86-64 and Windows x64, on
+goose-sys 1.0.0 in place of gslib and goose-crypto, released with
+goose-debugger and goose-dap 0.6.0. 0.5.0 (2026-12-26) moved to gslib 1.0.0
+and goose-crypto 1.0.0. 0.4.0 (2026-11-29) was 0.1.1 renumbered: goose-pprof, goose-debugger
 and goose-dap share a version. 0.1.1 added `record -goose` and says why a run too short to
 sample has no samples. The plan and what could come next are in
 docs/design.md.
